@@ -71,6 +71,19 @@
   .roll.measured .f-gsm { grid-column: span 5; color: #0b5d3b; font-weight: 700; }
   .roll.measured .del { grid-column: span 3; }
   .roll.measured .f-gsm input { color: #0b5d3b; background: #e2f4ea; border-color: #3b946b; }
+  #cut h2 { margin: 0 0 8px; font-size: 21px; }
+  #cut h3 { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 18px; }
+  .with-unit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; align-items: end; margin-top: 8px; }
+  .units { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .units button { padding: 4px 2px; font-size: 16px; }
+  .units button[aria-pressed="true"] { background: var(--main); color: #fff; }
+  .results { margin: 8px 0 0; }
+  .results div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 5px 2px; }
+  .results dt { color: var(--muted); font-size: 16px; }
+  .results dd { margin: 0 0 0 auto; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .results .big dd { font-size: 27px; line-height: 1.15; color: var(--main); }
+  .cut-note { margin: 8px 0 0; font-size: 16px; color: var(--muted); }
+  .cut-note.error { color: var(--bad); font-weight: 700; }
   .f-kg input { border-color: var(--main); }
 
   .bar {
@@ -103,6 +116,12 @@
   .saved { border-top: 1px solid var(--line); padding: 12px 0; }
   .saved strong { font-size: 20px; overflow-wrap: anywhere; }
   .saved p { margin: 2px 0 8px; color: var(--muted); font-size: 16px; }
+  .check { display: flex; align-items: center; gap: 12px; min-height: 54px; color: var(--ink); font-size: 19px; font-weight: 700; cursor: pointer; }
+  .check input { width: 30px; height: 30px; margin: 0; flex: none; accent-color: var(--main); }
+  #sharePreview {
+    margin: 4px 0 12px; padding: 10px; max-height: 42vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--bg); border-radius: 9px; font: inherit; font-size: 16px;
+  }
   #closeList { width: 100%; }
   textarea { width: 100%; height: 240px; font: inherit; margin-bottom: 10px; }
 
@@ -117,6 +136,7 @@
     .grid.batch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .roll { grid-template-columns: 1fr 1.4fr 1.6fr 1.1fr 1.1fr 90px; }
     .roll > * { grid-column: auto !important; }
+    #cut { max-width: 620px; }
   }
 </style>
 </head>
@@ -143,6 +163,53 @@
 
   <p class="legend"><b>Turuncu</b> değer elle değiştirilmiştir.</p>
   <section id="rolls" aria-label="Toplar"></section>
+
+  <section id="cut" class="card" aria-label="Kesim">
+    <h2>Kesim</h2>
+    <label>Fire (%)<input id="cutFire" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="örn. 12"></label>
+    <div class="with-unit">
+      <label>Bir ürüne giden net kumaş<input id="cutPer" inputmode="decimal" autocomplete="off" enterkeyhint="go"></label>
+      <div class="units" role="group" aria-label="Ürün başı kumaş birimi">
+        <button id="unitM" type="button">Metre</button>
+        <button id="unitG" type="button">Gram</button>
+      </div>
+    </div>
+    <div class="with-unit">
+      <label>Kumaş fiyatı (TL)<input id="cutPrice" inputmode="decimal" autocomplete="off" enterkeyhint="go"></label>
+      <div class="units" role="group" aria-label="Fiyat birimi">
+        <button id="priceKg" type="button">TL/kg</button>
+        <button id="priceM" type="button">TL/metre</button>
+      </div>
+    </div>
+    <p id="cutNote" class="cut-note"></p>
+
+    <h3>1. Kaç tane çıkar</h3>
+    <dl class="results">
+      <div><dt>Kullanılabilir metre</dt><dd id="outUsable">–</dd></div>
+      <div class="big"><dt>Tahmini adet</dt><dd id="outPieces">–</dd></div>
+      <div><dt>Toplam kumaş tutarı</dt><dd id="outCost">–</dd></div>
+      <div class="big"><dt>Tahmini tanesi</dt><dd id="outUnitCost">–</dd></div>
+    </dl>
+
+    <h3>2. Ne kadar kumaş lazım</h3>
+    <label>İstenen adet<input id="cutTarget" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="örn. 500"></label>
+    <dl class="results">
+      <div class="big"><dt>Gereken metre (fire dahil)</dt><dd id="outNeedM">–</dd></div>
+      <div class="big"><dt>Gereken kilo (fire dahil)</dt><dd id="outNeedKg">–</dd></div>
+    </dl>
+
+    <h3>3. Kesimden sonra</h3>
+    <label>Gerçekte çıkan adet<input id="cutActual" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="örn. 360"></label>
+    <p id="actualNote" class="cut-note error" hidden></p>
+    <dl class="results">
+      <div class="big"><dt>Gerçek fire</dt><dd id="outRealFire">–</dd></div>
+      <div class="big"><dt>Gerçek tanesi</dt><dd id="outRealCost">–</dd></div>
+      <div><dt>Adet farkı</dt><dd id="outDiffPieces">–</dd></div>
+      <div><dt>Fire farkı</dt><dd id="outDiffFire">–</dd></div>
+      <div><dt>Tane maliyeti farkı</dt><dd id="outDiffCost">–</dd></div>
+    </dl>
+    <p class="cut-note">Fark = gerçek − tahmin</p>
+  </section>
 </main>
 
 <footer class="bar" id="bar">
@@ -175,6 +242,15 @@
     <button type="button" id="confirmYes" class="danger primary"></button>
   </div>
 </dialog>
+<dialog id="shareDialog">
+  <h2>Paylaş</h2>
+  <label class="check"><input id="sharePrices" type="checkbox">Fiyatları da ekle</label>
+  <pre id="sharePreview" tabindex="0" aria-label="Kopyalanacak yazı"></pre>
+  <div class="pair">
+    <button type="button" id="closeShare">Vazgeç</button>
+    <button type="button" id="copyShare" class="primary">Kopyala</button>
+  </div>
+</dialog>
 <dialog id="copyDialog">
   <h2>Yazıyı seçip kopyalayın</h2>
   <textarea id="copyText" readonly></textarea>
@@ -203,6 +279,28 @@ function parseNum(text) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+// Fire: 0 kabul edilir, 100 ve üstü edilmez. "%12" de yazılabilir.
+function parseFire(text) {
+  const s = String(text ?? "").replace(/^\s*%|%\s*$/g, "").trim();
+  if (/^0+([.,]0*)?$/.test(s)) return 0;
+  const n = parseNum(s);
+  return n !== null && n < 100 ? n : null;
+}
+
+// Adet tam sayıdır. "1.000" bin demektir; "1,5" kabul edilmez.
+function parseCount(text) {
+  let s = String(text ?? "").replace(/\s/g, "");
+  if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  const n = /^\d{1,9}$/.test(s) ? Number(s) : 0;
+  return n > 0 ? n : null;
+}
+
+// Fiyat ve gramda "1.250" bin iki yüz ellidir (en ve metrede ondalık sayılır)
+function parseAmount(text) {
+  const s = String(text ?? "").replace(/\s/g, "");
+  return parseNum(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s);
+}
+
 // Kayan nokta hatasını temizleyip yuvarlar
 function round2(n) {
   return Math.round(Number((n * 100).toPrecision(13))) / 100;
@@ -213,6 +311,9 @@ function format(n, min, max, grouping = true) {
 }
 const formatM = (n) => format(round2(n), 2, 2);
 const formatKg = (n) => format(n, 0, 3);
+// Kuruşsuz tutar "49.500 TL", kuruşlu tutar "137,50 TL" görünür
+const formatTL = (n, min = Number.isInteger(round2(n)) ? 0 : 2) => format(round2(n), min, 2) + " TL";
+const signed = (n, text) => (n > 0 ? "+" : n < 0 ? "−" : "") + text;
 const plain = (n, min) => format(round2(n), min, 2, false);
 
 /* ---------- Veri ---------- */
@@ -229,8 +330,14 @@ function makeRoll(no) {
   return { id: newId(), no, kg: "", m: "", kgAuto: false, width: null, gsm: null };
 }
 
+// Metre/gram ve TL/kg - TL/metre değerleri ayrı tutulur; birim değişince
+// 1,20 metre yanlışlıkla 1,20 gram sayılmaz.
+function makeCut() {
+  return { fire: "", unit: "m", perM: "", perG: "", priceUnit: "kg", priceKg: "", priceM: "", target: "", actual: "" };
+}
+
 function makeBatch() {
-  return { id: null, fabric: "", color: "", width: "", gsm: "", mode: "open", dirty: false, rolls: [makeRoll("1")] };
+  return { id: null, fabric: "", color: "", width: "", gsm: "", mode: "open", dirty: false, rolls: [makeRoll("1")], cut: makeCut() };
 }
 
 // Kayıttan gelen veriyi güvenli hale getirir
@@ -242,6 +349,12 @@ function cleanBatch(raw) {
   for (const key of ["fabric", "color", "width", "gsm"]) batch[key] = text(raw[key]);
   batch.mode = raw.mode === "tube" ? "tube" : "open";
   batch.dirty = Boolean(raw.dirty);
+  // Eski kayıtlarda kesim bilgisi yoktur, boş başlar
+  if (raw.cut && typeof raw.cut === "object") {
+    for (const key of ["fire", "perM", "perG", "priceKg", "priceM", "target", "actual"]) batch.cut[key] = text(raw.cut[key]);
+    if (raw.cut.unit === "g") batch.cut.unit = "g";
+    if (raw.cut.priceUnit === "m") batch.cut.priceUnit = "m";
+  }
   if (Array.isArray(raw.rolls) && raw.rolls.length) {
     batch.rolls = raw.rolls.filter(Boolean).map((r) => ({
       id: newId(), no: text(r.no), kg: text(r.kg), m: text(r.m),
@@ -294,6 +407,64 @@ function calcTotals(batch) {
     if (!c.kg || !c.m) t.missing++;
   }
   return t;
+}
+
+// Bir metre kumaşın gramı: toplar girildiyse onların ortalaması, yoksa varsayılan en ve gramaj
+function gramsPerMeterOf(batch, totals) {
+  if (totals.count && !totals.missing) return totals.kg * 1000 / totals.m;
+  const width = parseNum(batch.width);
+  const gsm = parseNum(batch.gsm);
+  return width && gsm ? width * gsm * (batch.mode === "tube" ? 2 : 1) : null;
+}
+
+// Hesaplanamayan her sonuç null döner, ekranda "–" görünür
+function calcCut(batch) {
+  const { cut } = batch;
+  const t = calcTotals(batch);
+  const fire = parseFire(cut.fire);
+  const keep = fire === null ? null : 1 - fire / 100;
+  const inMeters = cut.unit === "m";
+  const per = inMeters ? parseNum(cut.perM) : parseAmount(cut.perG);
+  const price = parseAmount(cut.priceUnit === "kg" ? cut.priceKg : cut.priceM);
+  const target = parseCount(cut.target);
+  const actual = parseCount(cut.actual);
+  // Metresi ya da kilosu eksik top varken toplam yanıltıcı olur, sonuç gösterilmez
+  const complete = t.count > 0 && !t.missing;
+  const stock = complete ? (inMeters ? t.m : t.kg * 1000) : null; // ürün başı ile aynı birimde
+  const r = {
+    fire, per, price, target, actual, complete, tooMany: false,
+    usableM: null, pieces: null, cost: null, unitCost: null, needM: null, needKg: null,
+    realFire: null, realCost: null, diffPieces: null, diffFire: null, diffCost: null
+  };
+
+  if (stock && price) r.cost = price * (cut.priceUnit === "kg" ? t.kg : t.m);
+  if (stock && keep !== null) r.usableM = t.m * keep;
+  if (stock && keep !== null && per) {
+    // toPrecision, 299,9999999 gibi kayan nokta hatasının bir ürün eksiltmesini önler
+    r.pieces = Math.floor(Number((stock * keep / per).toPrecision(12)));
+    if (r.cost && r.pieces) r.unitCost = r.cost / r.pieces;
+  }
+
+  if (target && per && keep !== null) {
+    const need = target * per / keep;
+    const gpm = gramsPerMeterOf(batch, t);
+    r.needM = inMeters ? need : gpm && need / gpm;
+    r.needKg = inMeters ? gpm && need * gpm / 1000 : need / 1000;
+  }
+
+  if (stock && actual) {
+    const ratio = per ? Number((actual * per / stock).toPrecision(12)) : null;
+    if (ratio !== null && ratio > 1) {
+      r.tooMany = true; // bu kadar ürün bu kumaştan çıkamaz, girişlerden biri yanlış
+    } else {
+      if (ratio !== null) r.realFire = (1 - ratio) * 100;
+      if (r.cost) r.realCost = r.cost / actual;
+      if (r.pieces !== null) r.diffPieces = actual - r.pieces;
+      if (r.realFire !== null && fire !== null) r.diffFire = round2(r.realFire - fire);
+      if (r.realCost && r.unitCost) r.diffCost = round2(r.realCost - r.unitCost);
+    }
+  }
+  return r;
 }
 
 /* ---------- Tarayıcı hafızası ---------- */
@@ -438,10 +609,60 @@ function refreshHeader() {
   $("modeTube").setAttribute("aria-pressed", batch.mode === "tube");
 }
 
+// Seçili birime göre ürün başı ve fiyat değerinin saklandığı alan
+const perKey = () => (batch.cut.unit === "g" ? "perG" : "perM");
+const priceKey = () => (batch.cut.priceUnit === "m" ? "priceM" : "priceKg");
+
+function refreshCut() {
+  const { cut } = batch;
+  const c = calcCut(batch);
+  const fields = [
+    ["cutFire", cut.fire, c.fire], ["cutPer", cut[perKey()], c.per], ["cutPrice", cut[priceKey()], c.price],
+    ["cutTarget", cut.target, c.target], ["cutActual", cut.actual, c.actual]
+  ];
+  for (const [id, value, parsed] of fields) {
+    setValue($(id), value);
+    $(id).classList.toggle("invalid", value.trim() !== "" && parsed === null);
+  }
+  $("cutPer").placeholder = cut.unit === "g" ? "örn. 250" : "örn. 1,20";
+  $("cutPrice").placeholder = "örn. 300";
+  $("unitM").setAttribute("aria-pressed", cut.unit === "m");
+  $("unitG").setAttribute("aria-pressed", cut.unit === "g");
+  $("priceKg").setAttribute("aria-pressed", cut.priceUnit === "kg");
+  $("priceM").setAttribute("aria-pressed", cut.priceUnit === "m");
+
+  const badFire = cut.fire.trim() !== "" && c.fire === null;
+  const needed = [];
+  if (!c.complete) needed.push(calcTotals(batch).missing ? "bütün topların kilosu ve metresi" : "toplar");
+  if (c.fire === null) needed.push("fire");
+  if (!c.per) needed.push("ürün başı kumaş");
+  if (!c.price) needed.push("fiyat");
+  $("cutNote").hidden = !badFire && !needed.length;
+  $("cutNote").classList.toggle("error", badFire);
+  $("cutNote").textContent = badFire ? "Fire 0 ile 100 arasında olmalı, 100 olamaz." : "Eksik: " + needed.join(", ");
+  $("actualNote").hidden = !c.tooMany;
+  $("actualNote").textContent = "Bu kadar ürün bu kumaştan çıkmaz. Adedi, ürün başı kumaşı ve topları kontrol edin.";
+
+  const show = (id, value, text) => { $(id).textContent = value === null ? "–" : text(value); };
+  const abs2 = (n) => format(Math.abs(n), 2, 2);
+  show("outUsable", c.usableM, (n) => formatM(n) + " m");
+  show("outPieces", c.pieces, (n) => format(n, 0, 0) + " adet");
+  show("outCost", c.cost, (n) => formatTL(n));
+  show("outUnitCost", c.unitCost, (n) => formatTL(n, 2));
+  show("outNeedM", c.needM, (n) => formatM(n) + " m");
+  show("outNeedKg", c.needKg, (n) => formatM(n) + " kg");
+  show("outRealFire", c.realFire, (n) => "%" + formatM(n));
+  show("outRealCost", c.realCost, (n) => formatTL(n, 2));
+  show("outDiffPieces", c.diffPieces, (n) => signed(n, format(Math.abs(n), 0, 0) + " adet"));
+  show("outDiffFire", c.diffFire, (n) => signed(n, abs2(n) + " puan"));
+  show("outDiffCost", c.diffCost, (n) => signed(n, abs2(n) + " TL"));
+}
+
 function refreshAll() {
   refreshHeader();
   batch.rolls.forEach(refreshRow);
   refreshTotals();
+  refreshCut();
 }
 
 function renderAll() {
@@ -586,8 +807,13 @@ function batchTitle(b) {
   return [b.fabric.trim(), b.color.trim()].filter(Boolean).join(" - ") || "İsimsiz parti";
 }
 
+function hasContent(b) {
+  const { unit, priceUnit, ...values } = b.cut;
+  return Boolean(calcTotals(b).count || [b.fabric, b.color, ...Object.values(values)].some((v) => v.trim()));
+}
+
 function saveBatch() {
-  if (!calcTotals(batch).count && !batch.fabric.trim() && !batch.color.trim()) {
+  if (!hasContent(batch)) {
     toast("Kaydedilecek bir şey yok.");
     return;
   }
@@ -608,8 +834,7 @@ function saveBatch() {
 }
 
 async function canLeaveBatch() {
-  const hasContent = calcTotals(batch).count || batch.fabric.trim() || batch.color.trim();
-  if (!batch.dirty || !hasContent) return true;
+  if (!batch.dirty || !hasContent(batch)) return true;
   return ask("Bu partide kaydedilmemiş değişiklik var. Kaydetmeden devam edilsin mi?", "Devam et");
 }
 
@@ -671,7 +896,34 @@ function renderSaved() {
 
 /* ---------- Paylaş ---------- */
 
-function buildSummary(b) {
+// Yalnız hesaplanabilen kesim sonuçlarını yazar. Tutar ve maliyet ancak withPrices ile girer.
+function buildCutSummary(b, withPrices) {
+  const c = calcCut(b);
+  const lines = [];
+  if (c.usableM !== null) lines.push(`Kullanılabilir: ${formatM(c.usableM)} m`);
+  if (c.pieces !== null) lines.push(`Tahmini: ${format(c.pieces, 0, 0)} adet`);
+  if (withPrices && c.cost !== null) lines.push(`Kumaş tutarı: ${formatTL(c.cost)}`);
+  if (withPrices && c.unitCost !== null) lines.push(`Tahmini tanesi: ${formatTL(c.unitCost, 2)}`);
+  if (c.needM !== null || c.needKg !== null) {
+    const need = [c.needM !== null && formatM(c.needM) + " m", c.needKg !== null && formatM(c.needKg) + " kg"].filter(Boolean);
+    lines.push(`${format(c.target, 0, 0)} adet için: ${need.join(", ")}`);
+  }
+  if (c.realFire !== null || c.realCost !== null) {
+    lines.push(`Gerçekte çıkan: ${format(c.actual, 0, 0)} adet`);
+    if (c.realFire !== null) lines.push(`Gerçek fire: %${formatM(c.realFire)}`);
+    if (withPrices && c.realCost !== null) {
+      const diff = c.diffCost ? ` (tahminden ${format(Math.abs(c.diffCost), 2, 2)} TL ${c.diffCost > 0 ? "fazla" : "az"})` : "";
+      lines.push(`Gerçek tanesi: ${formatTL(c.realCost, 2)}${diff}`);
+    }
+  }
+  if (!lines.length) return lines;
+  const inputs = [];
+  if (c.fire !== null) inputs.push("Fire %" + format(c.fire, 0, 2));
+  if (c.per) inputs.push("ürün başı " + (b.cut.unit === "g" ? format(c.per, 0, 2) + " g" : format(c.per, 2, 3) + " m"));
+  return inputs.length ? [inputs.join(", "), ...lines] : lines;
+}
+
+function buildSummary(b, withPrices = false) {
   const t = calcTotals(b);
   const lines = [batchTitle(b)];
   const specs = [b.mode === "tube" ? "Tüp" : "Açık en"];
@@ -690,6 +942,8 @@ function buildSummary(b) {
   }
   lines.push("", "TOPLAM", `${t.count} top`, `${formatKg(t.kg)} kg`, `${formatM(t.m)} m`);
   if (t.missing) lines.push(`(${t.missing} top hesaplanamadı)`);
+  const cutLines = buildCutSummary(b, withPrices);
+  if (cutLines.length) lines.push("", "KESİM", ...cutLines);
   return lines.join("\n");
 }
 
@@ -714,7 +968,22 @@ async function shareBatch() {
     toast("Paylaşmak için önce top girin.");
     return;
   }
-  const text = buildSummary(batch);
+  // Fiyat girilmemişse sorulacak bir şey yok, doğrudan kopyala
+  if (calcCut(batch).cost === null) {
+    await copySummary(false);
+    return;
+  }
+  $("sharePrices").checked = false; // fiyat yanlışlıkla gitmesin diye her seferinde kapalı başlar
+  refreshPreview();
+  $("shareDialog").showModal();
+}
+
+function refreshPreview() {
+  $("sharePreview").textContent = buildSummary(batch, $("sharePrices").checked);
+}
+
+async function copySummary(withPrices) {
+  const text = buildSummary(batch, withPrices);
   if (await copyToClipboard(text)) {
     toast("Kopyalandı. WhatsApp'ta mesaja yapıştırın.");
   } else {
@@ -743,6 +1012,26 @@ headerFields.forEach(([id, key], i) => {
 });
 for (const id of ["defWidth", "defGsm"]) $(id).addEventListener("focus", (e) => e.target.select());
 
+const cutFields = [["cutFire", () => "fire"], ["cutPer", perKey], ["cutPrice", priceKey], ["cutTarget", () => "target"], ["cutActual", () => "actual"]];
+cutFields.forEach(([id, key], i) => {
+  const input = $(id);
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("input", () => {
+    batch.cut[key()] = input.value;
+    if (key() === "perM" && parseNum(input.value) > 10) toast("Metre olarak yazılır. 120 cm için 1,20 yazın.");
+    changed();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (!isEnter(e)) return;
+    e.preventDefault();
+    if (cutFields[i + 1]) $(cutFields[i + 1][0]).focus();
+    else input.blur();
+  });
+});
+for (const [id, key, value] of [["unitM", "unit", "m"], ["unitG", "unit", "g"], ["priceKg", "priceUnit", "kg"], ["priceM", "priceUnit", "m"]]) {
+  $(id).onclick = () => { batch.cut[key] = value; changed(); };
+}
+
 $("modeOpen").onclick = () => { batch.mode = "open"; changed(); };
 $("modeTube").onclick = () => { batch.mode = "tube"; changed(); };
 // Düğmeye basınca klavye kapanıp açılmasın
@@ -753,6 +1042,12 @@ $("share").onclick = shareBatch;
 $("newBatch").onclick = async () => { if (await canLeaveBatch()) switchBatch(makeBatch()); };
 $("openList").onclick = () => { renderSaved(); $("listDialog").showModal(); };
 $("closeList").onclick = () => $("listDialog").close();
+$("sharePrices").onchange = refreshPreview;
+$("closeShare").onclick = () => $("shareDialog").close();
+$("copyShare").onclick = () => {
+  $("shareDialog").close(); // açık pencere, eski kopyalama yöntemini engeller
+  copySummary($("sharePrices").checked);
+};
 $("closeCopy").onclick = () => $("copyDialog").close();
 
 // Alt çubuk telefon klavyesinin arkasında kalmasın (özellikle iPhone)
