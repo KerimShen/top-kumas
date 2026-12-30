@@ -77,6 +77,22 @@
   .units { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .units button { padding: 4px 2px; font-size: 16px; }
   .units button[aria-pressed="true"] { background: var(--main); color: #fff; }
+  .size-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 62px; gap: 6px 8px; margin-top: 8px; }
+  .size-row button { padding: 4px; }
+  .size-row input, .size-line input { margin-top: 0; }
+  .size-head { font-size: 15px; color: var(--muted); }
+  .size-cost { grid-column: 1 / -1; display: flex; justify-content: space-between; margin: 0; padding: 0 2px 4px; font-size: 16px; color: var(--muted); }
+  .size-cost b { font-size: 19px; color: var(--main); }
+  .size-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.4fr); gap: 8px; align-items: center; margin-top: 8px; }
+  .size-line .name { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .size-line output { text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .size-line output small { display: block; font-size: 15px; font-weight: 400; color: var(--muted); }
+  .wide { width: 100%; margin-top: 8px; }
+  #cut .pair { margin-top: 8px; }
+  #cut details { margin-top: 14px; border-top: 1px solid var(--line); }
+  #cut summary { padding: 14px 2px; min-height: 54px; font-size: 18px; font-weight: 700; cursor: pointer; }
+  #cut .results .good dd { color: #0b5d3b; }
+  #cut .results .short dd { color: var(--bad); }
   .results { margin: 8px 0 0; }
   .results div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 5px 2px; }
   .results dt { color: var(--muted); font-size: 16px; }
@@ -166,49 +182,74 @@
 
   <section id="cut" class="card" aria-label="Kesim">
     <h2>Kesim</h2>
-    <label>Fire (%)<input id="cutFire" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="örn. 12"></label>
-    <div class="with-unit">
-      <label>Bir ürüne giden net kumaş<input id="cutPer" inputmode="decimal" autocomplete="off" enterkeyhint="go"></label>
-      <div class="units" role="group" aria-label="Ürün başı kumaş birimi">
-        <button id="unitM" type="button">Metre</button>
-        <button id="unitG" type="button">Gram</button>
-      </div>
+    <label>Ürün adı<input id="cutProduct" autocomplete="off" enterkeyhint="go" maxlength="60" placeholder="örn. Elbise A"></label>
+    <div class="pair">
+      <button id="pickTable" type="button">Kayıtlı ürünler</button>
+      <button id="saveTable" type="button">Tabloyu kaydet</button>
     </div>
+
+    <h3>Beden tablosu</h3>
+    <div class="units" role="group" aria-label="Beden başına kumaş birimi">
+      <button id="unitM" type="button">Metre</button>
+      <button id="unitG" type="button">Gram</button>
+    </div>
+    <div class="size-row size-head" aria-hidden="true"><span>Beden</span><span id="perHead"></span></div>
+    <div id="sizeRows"></div>
+    <button id="addSize" type="button" class="wide">+ Beden ekle</button>
+
     <div class="with-unit">
-      <label>Kumaş fiyatı (TL)<input id="cutPrice" inputmode="decimal" autocomplete="off" enterkeyhint="go"></label>
+      <label>Kumaş fiyatı (TL)<input id="cutPrice" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="isteğe bağlı"></label>
       <div class="units" role="group" aria-label="Fiyat birimi">
         <button id="priceKg" type="button">TL/kg</button>
         <button id="priceM" type="button">TL/metre</button>
       </div>
     </div>
-    <p id="cutNote" class="cut-note"></p>
-
-    <h3>1. Kaç tane çıkar</h3>
     <dl class="results">
-      <div><dt>Kullanılabilir metre</dt><dd id="outUsable">–</dd></div>
-      <div class="big"><dt>Tahmini adet</dt><dd id="outPieces">–</dd></div>
-      <div><dt>Toplam kumaş tutarı</dt><dd id="outCost">–</dd></div>
-      <div class="big"><dt>Tahmini tanesi</dt><dd id="outUnitCost">–</dd></div>
+      <div id="row-outCost"><dt>Toplam kumaş tutarı</dt><dd id="outCost">–</dd></div>
+    </dl>
+    <details id="fireBox">
+      <summary id="fireTitle">Fire (isteğe bağlı)</summary>
+      <label>Fire (%)<input id="cutFire" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="boşsa 0 sayılır"></label>
+      <p id="fireNote" class="cut-note error" hidden>Fire 0 ile 100 arasında olmalı, 100 olamaz.</p>
+    </details>
+
+    <h3>1. Elimdeki kumaştan kaç tane çıkar</h3>
+    <p class="cut-note">Bir seride her bedenden kaç tane var?</p>
+    <div id="ratioRows"></div>
+    <p id="ratioNote" class="cut-note error" hidden></p>
+    <dl class="results">
+      <div id="row-outSeries" class="big"><dt>Tam seri</dt><dd id="outSeries">–</dd></div>
+      <div id="row-outPieces" class="big"><dt>Toplam adet</dt><dd id="outPieces">–</dd></div>
+      <div id="row-outLeft" class="big"><dt>Artan kumaş</dt><dd id="outLeft">–</dd></div>
     </dl>
 
-    <h3>2. Ne kadar kumaş lazım</h3>
-    <label>İstenen adet<input id="cutTarget" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="örn. 500"></label>
+    <h3>2. Sipariş için ne kadar kumaş lazım</h3>
+    <p class="cut-note">Her bedenden kaç adet istendi?</p>
+    <div id="orderRows"></div>
+    <p id="orderNote" class="cut-note error" hidden></p>
     <dl class="results">
-      <div class="big"><dt>Gereken metre (fire dahil)</dt><dd id="outNeedM">–</dd></div>
-      <div class="big"><dt>Gereken kilo (fire dahil)</dt><dd id="outNeedKg">–</dd></div>
+      <div id="row-outOrder"><dt>Sipariş toplamı</dt><dd id="outOrder">–</dd></div>
+      <div id="row-outNeedM" class="big"><dt>Gereken metre</dt><dd id="outNeedM">–</dd></div>
+      <div id="row-outNeedKg" class="big"><dt>Gereken kilo</dt><dd id="outNeedKg">–</dd></div>
+      <div id="row-outStock"><dt>Elimdeki kumaş</dt><dd id="outStock">–</dd></div>
+      <div id="row-outEnough" class="big"><dt>Durum</dt><dd id="outEnough">–</dd></div>
     </dl>
 
-    <h3>3. Kesimden sonra</h3>
-    <label>Gerçekte çıkan adet<input id="cutActual" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="örn. 360"></label>
-    <p id="actualNote" class="cut-note error" hidden></p>
-    <dl class="results">
-      <div class="big"><dt>Gerçek fire</dt><dd id="outRealFire">–</dd></div>
-      <div class="big"><dt>Gerçek tanesi</dt><dd id="outRealCost">–</dd></div>
-      <div><dt>Adet farkı</dt><dd id="outDiffPieces">–</dd></div>
-      <div><dt>Fire farkı</dt><dd id="outDiffFire">–</dd></div>
-      <div><dt>Tane maliyeti farkı</dt><dd id="outDiffCost">–</dd></div>
-    </dl>
-    <p class="cut-note">Fark = gerçek − tahmin</p>
+    <details id="actualBox">
+      <summary>Kesimden sonra (isteğe bağlı)</summary>
+      <p class="cut-note">Her bedenden gerçekte kaç tane çıktı?</p>
+      <div id="actualRows"></div>
+      <p id="actualNote" class="cut-note error" hidden></p>
+      <dl class="results">
+      <div id="row-outActual"><dt>Çıkan toplam adet</dt><dd id="outActual">–</dd></div>
+      <div id="row-outRealFire" class="big"><dt>Gerçek fire</dt><dd id="outRealFire">–</dd></div>
+      <div id="row-outRealCost" class="big"><dt>Ortalama tanesi</dt><dd id="outRealCost">–</dd></div>
+      <div id="row-outDiffPieces"><dt>Adet farkı</dt><dd id="outDiffPieces">–</dd></div>
+      <div id="row-outDiffFire"><dt>Fire farkı</dt><dd id="outDiffFire">–</dd></div>
+      <div id="row-outDiffCost"><dt>Ortalama maliyet farkı</dt><dd id="outDiffCost">–</dd></div>
+      </dl>
+      <p class="cut-note">Fark = gerçek − tahmin</p>
+    </details>
   </section>
 </main>
 
@@ -234,6 +275,11 @@
   <h2>Kayıtlı partiler</h2>
   <div id="savedList"></div>
   <button id="closeList" type="button">Kapat</button>
+</dialog>
+<dialog id="tableDialog">
+  <h2>Kayıtlı ürünler</h2>
+  <div id="tableList"></div>
+  <button id="closeTables" type="button" class="wide">Kapat</button>
 </dialog>
 <dialog id="confirmDialog">
   <p id="confirmText"></p>
@@ -262,6 +308,7 @@
 
 const DRAFT_KEY = "topkumas.draft.v1";
 const SAVED_KEY = "topkumas.saved.v1";
+const TABLES_KEY = "topkumas.tables.v1"; // ürün adıyla kaydedilen beden tabloları
 const $ = (id) => document.getElementById(id);
 
 /* ---------- Sayılar ---------- */
@@ -285,6 +332,11 @@ function parseFire(text) {
   if (/^0+([.,]0*)?$/.test(s)) return 0;
   const n = parseNum(s);
   return n !== null && n < 100 ? n : null;
+}
+
+// Boş ya da 0 adet "yok" demektir (0); hatalı giriş null döner
+function parseQty(text) {
+  return /^\s*0*\s*$/.test(text) ? 0 : parseCount(text);
 }
 
 // Adet tam sayıdır. "1.000" bin demektir; "1,5" kabul edilmez.
@@ -330,10 +382,45 @@ function makeRoll(no) {
   return { id: newId(), no, kg: "", m: "", kgAuto: false, width: null, gsm: null };
 }
 
-// Metre/gram ve TL/kg - TL/metre değerleri ayrı tutulur; birim değişince
-// 1,20 metre yanlışlıkla 1,20 gram sayılmaz.
+// Bir beden. perM / perG: tanesine giden kumaş; metre ve gram ayrı tutulur ki
+// birim değişince 3,30 metre yanlışlıkla 3,30 gram sayılmasın.
+// ratio: bir serideki adedi, order: sipariş adedi, actual: kesimden çıkan adet.
+function makeSize(name = "") {
+  return { id: newId(), name, perM: "", perG: "", ratio: "", order: "", actual: "" };
+}
+
 function makeCut() {
-  return { fire: "", unit: "m", perM: "", perG: "", priceUnit: "kg", priceKg: "", priceM: "", target: "", actual: "" };
+  return {
+    product: "", unit: "m", sizes: ["S", "M", "L", "XL"].map(makeSize),
+    fire: "", priceUnit: "kg", priceKg: "", priceM: ""
+  };
+}
+
+function cleanSizes(list) {
+  const text = (v) => (typeof v === "string" ? v : "");
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object").map((x) => {
+    const size = makeSize();
+    for (const key of ["name", "perM", "perG", "ratio", "order", "actual"]) size[key] = text(x[key]);
+    return size;
+  });
+}
+
+// Eski ve bozuk kayıtlar da açılır; eksik alanlar boş kalır
+function cleanCut(raw) {
+  const cut = makeCut();
+  if (!raw || typeof raw !== "object") return cut;
+  for (const key of ["product", "fire", "priceKg", "priceM"]) if (typeof raw[key] === "string") cut[key] = raw[key];
+  if (raw.unit === "g") cut.unit = "g";
+  if (raw.priceUnit === "m") cut.priceUnit = "m";
+  if (Array.isArray(raw.sizes)) {
+    const sizes = cleanSizes(raw.sizes);
+    if (sizes.length) cut.sizes = sizes;
+  } else {
+    // Beden tablosundan önceki kayıt: tek ürün ölçüsü vardı, tek beden olarak taşınır
+    const [old] = cleanSizes([{ name: "Tek beden", perM: raw.perM, perG: raw.perG, order: raw.target, actual: raw.actual }]);
+    if (old.perM || old.perG || old.order || old.actual) cut.sizes = [{ ...old, ratio: "1" }];
+  }
+  return cut;
 }
 
 function makeBatch() {
@@ -349,12 +436,7 @@ function cleanBatch(raw) {
   for (const key of ["fabric", "color", "width", "gsm"]) batch[key] = text(raw[key]);
   batch.mode = raw.mode === "tube" ? "tube" : "open";
   batch.dirty = Boolean(raw.dirty);
-  // Eski kayıtlarda kesim bilgisi yoktur, boş başlar
-  if (raw.cut && typeof raw.cut === "object") {
-    for (const key of ["fire", "perM", "perG", "priceKg", "priceM", "target", "actual"]) batch.cut[key] = text(raw.cut[key]);
-    if (raw.cut.unit === "g") batch.cut.unit = "g";
-    if (raw.cut.priceUnit === "m") batch.cut.priceUnit = "m";
-  }
+  batch.cut = cleanCut(raw.cut);
   if (Array.isArray(raw.rolls) && raw.rolls.length) {
     batch.rolls = raw.rolls.filter(Boolean).map((r) => ({
       id: newId(), no: text(r.no), kg: text(r.kg), m: text(r.m),
@@ -417,51 +499,99 @@ function gramsPerMeterOf(batch, totals) {
   return width && gsm ? width * gsm * (batch.mode === "tube" ? 2 : 1) : null;
 }
 
-// Hesaplanamayan her sonuç null döner, ekranda "–" görünür
+const sizeName = (size, i) => size.name.trim() || `${i + 1}. beden`;
+const trim12 = (n) => Number(n.toPrecision(12)); // 22,9999999 gibi kayan nokta hatasını temizler
+
+// Hesaplanamayan her sonuç null döner, ekranda "–" görünür.
+// İç hesap seçili birimdedir (metre ya da gram); toM metreye çevirir.
 function calcCut(batch) {
   const { cut } = batch;
   const t = calcTotals(batch);
-  const fire = parseFire(cut.fire);
-  const keep = fire === null ? null : 1 - fire / 100;
   const inMeters = cut.unit === "m";
-  const per = inMeters ? parseNum(cut.perM) : parseAmount(cut.perG);
+  const gpm = gramsPerMeterOf(batch, t);
+  const toM = inMeters ? 1 : gpm && 1 / gpm;
+  const toKg = inMeters ? gpm && gpm / 1000 : 1 / 1000;
+  // Fire isteğe bağlıdır: boşsa 0
+  const fire = cut.fire.trim() === "" ? 0 : parseFire(cut.fire);
+  const keep = fire === null ? null : 1 - fire / 100;
   const price = parseAmount(cut.priceUnit === "kg" ? cut.priceKg : cut.priceM);
-  const target = parseCount(cut.target);
-  const actual = parseCount(cut.actual);
   // Metresi ya da kilosu eksik top varken toplam yanıltıcı olur, sonuç gösterilmez
   const complete = t.count > 0 && !t.missing;
-  const stock = complete ? (inMeters ? t.m : t.kg * 1000) : null; // ürün başı ile aynı birimde
-  const r = {
-    fire, per, price, target, actual, complete, tooMany: false,
-    usableM: null, pieces: null, cost: null, unitCost: null, needM: null, needKg: null,
-    realFire: null, realCost: null, diffPieces: null, diffFire: null, diffCost: null
+  const stock = complete ? (inMeters ? t.m : t.kg * 1000) : null;
+
+  const sizes = cut.sizes.map((size, i) => ({
+    name: sizeName(size, i),
+    per: inMeters ? parseNum(size.perM) : parseAmount(size.perG),
+    ratio: parseQty(size.ratio), order: parseQty(size.order), actual: parseQty(size.actual),
+    unitCost: null, pieces: null, needM: null, realCost: null
+  }));
+  // Bir adet sütununu toplar. blocked: hatalı adet ya da ölçüsü yazılmamış beden
+  const sumOf = (key) => {
+    const used = sizes.filter((x) => x[key] !== 0);
+    const invalid = used.filter((x) => x[key] === null).map((x) => x.name);
+    const noSize = used.filter((x) => x[key] && !x.per).map((x) => x.name);
+    return {
+      invalid, noSize, blocked: invalid.length + noSize.length > 0,
+      count: used.reduce((n, x) => n + (x[key] || 0), 0),
+      fabric: used.reduce((n, x) => n + (x[key] || 0) * (x.per || 0), 0)
+    };
   };
 
-  if (stock && price) r.cost = price * (cut.priceUnit === "kg" ? t.kg : t.m);
-  if (stock && keep !== null) r.usableM = t.m * keep;
-  if (stock && keep !== null && per) {
-    // toPrecision, 299,9999999 gibi kayan nokta hatasının bir ürün eksiltmesini önler
-    r.pieces = Math.floor(Number((stock * keep / per).toPrecision(12)));
-    if (r.cost && r.pieces) r.unitCost = r.cost / r.pieces;
+  const r = {
+    sizes, fire, price, complete, totals: t, tooMany: false,
+    ratio: sumOf("ratio"), order: sumOf("order"), actual: sumOf("actual"), cost: null,
+    series: null, pieces: null, leftM: null,
+    needM: null, needKg: null, enough: null, gapM: null,
+    actualCount: null, realFire: null, realCost: null, diffPieces: null, diffFire: null, diffCost: null
+  };
+
+  // Fiyat: seçili birimin (metre ya da gram) başına kaç TL
+  let rate = null;
+  if (price) {
+    r.cost = complete ? price * (cut.priceUnit === "kg" ? t.kg : t.m) : null;
+    rate = cut.priceUnit === "kg" ? toKg && price * toKg : toM && price * toM;
+    if (rate && keep !== null) for (const x of sizes) if (x.per) x.unitCost = x.per * rate / keep;
   }
 
-  if (target && per && keep !== null) {
-    const need = target * per / keep;
-    const gpm = gramsPerMeterOf(batch, t);
-    r.needM = inMeters ? need : gpm && need / gpm;
-    r.needKg = inMeters ? gpm && need * gpm / 1000 : need / 1000;
+  // 1. Eldeki kumaştan kaç seri çıkar
+  if (stock && keep !== null && r.ratio.count && !r.ratio.blocked) {
+    r.series = Math.floor(trim12(stock * keep / r.ratio.fabric));
+    r.pieces = r.series * r.ratio.count;
+    r.leftM = Math.max(0, trim12(stock * keep) - trim12(r.series * r.ratio.fabric)) * toM;
+    for (const x of sizes) if (x.ratio) x.pieces = r.series * x.ratio;
   }
 
-  if (stock && actual) {
-    const ratio = per ? Number((actual * per / stock).toPrecision(12)) : null;
-    if (ratio !== null && ratio > 1) {
+  // 2. Siparişe ne kadar kumaş gerekir (fire dahil)
+  if (keep !== null && r.order.count && !r.order.blocked) {
+    const need = r.order.fabric / keep;
+    r.needM = toM && need * toM;
+    r.needKg = toKg && need * toKg;
+    if (toM) for (const x of sizes) if (x.order) x.needM = x.order * x.per / keep * toM;
+    if (stock) {
+      const gap = trim12(t.m) - trim12(r.needM);
+      r.enough = round2(Math.abs(gap)) === 0 || gap > 0;
+      r.gapM = Math.abs(gap);
+    }
+  }
+
+  // 3. Kesimden sonra
+  if (stock && r.actual.count && !r.actual.invalid.length) {
+    const n = r.actual.count;
+    const used = r.actual.blocked ? null : r.actual.fabric;
+    if (used !== null && trim12(used / stock) > 1) {
       r.tooMany = true; // bu kadar ürün bu kumaştan çıkamaz, girişlerden biri yanlış
     } else {
-      if (ratio !== null) r.realFire = (1 - ratio) * 100;
-      if (r.cost) r.realCost = r.cost / actual;
-      if (r.pieces !== null) r.diffPieces = actual - r.pieces;
-      if (r.realFire !== null && fire !== null) r.diffFire = round2(r.realFire - fire);
-      if (r.realCost && r.unitCost) r.diffCost = round2(r.realCost - r.unitCost);
+      r.actualCount = n;
+      if (r.cost) r.realCost = r.cost / n;
+      if (r.pieces !== null) r.diffPieces = n - r.pieces;
+      if (used !== null) {
+        r.realFire = (1 - trim12(used / stock)) * 100;
+        if (fire !== null) r.diffFire = round2(r.realFire - fire);
+        // Tutar bedenlere, tuttukları kumaş kadar dağıtılır
+        if (r.cost) for (const x of sizes) if (x.actual) x.realCost = x.per * r.cost / used;
+        // Tahmin, aynı beden dağılımının tahmini ortalamasıdır
+        if (r.cost && rate && keep !== null) r.diffCost = round2(r.realCost - used * rate / keep / n);
+      }
     }
   }
   return r;
@@ -609,51 +739,152 @@ function refreshHeader() {
   $("modeTube").setAttribute("aria-pressed", batch.mode === "tube");
 }
 
-// Seçili birime göre ürün başı ve fiyat değerinin saklandığı alan
+// Seçili birime göre beden ölçüsünün ve fiyatın saklandığı alan
 const perKey = () => (batch.cut.unit === "g" ? "perG" : "perM");
 const priceKey = () => (batch.cut.priceUnit === "m" ? "priceM" : "priceKg");
+const sizeEls = new Map(); // beden id -> kutular ve sonuç yazıları
+
+function sizeInput(size, key, inputMode, list) {
+  const input = document.createElement("input");
+  if (inputMode) input.inputMode = inputMode;
+  input.autocomplete = "off";
+  input.enterKeyHint = "go";
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("input", () => {
+    const field = key === "per" ? perKey() : key;
+    size[field] = input.value;
+    if (field === "perM" && parseNum(input.value) > 10) toast("Metre olarak yazılır. 330 cm için 3,30 yazın.");
+    changed();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (!isEnter(e)) return;
+    e.preventDefault();
+    if (key === "name") {
+      sizeEls.get(size.id).per.focus();
+      return;
+    }
+    // Aynı sütunda sıradaki bedene geç
+    const next = batch.cut.sizes[batch.cut.sizes.indexOf(size) + 1];
+    if (next) sizeEls.get(next.id)[key].focus();
+    else input.blur();
+  });
+  list[key] = input;
+  return input;
+}
+
+function buildSize(size) {
+  const els = { names: [] };
+  const row = document.createElement("div");
+  row.className = "size-row";
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "danger";
+  del.textContent = "Sil";
+  del.onclick = () => removeSize(size);
+  els.del = del;
+  els.costRow = document.createElement("p");
+  els.costRow.className = "size-cost";
+  els.cost = document.createElement("b");
+  els.costRow.append("Kumaş maliyeti", els.cost);
+  const name = sizeInput(size, "name", "", els);
+  name.maxLength = 20;
+  row.append(name, sizeInput(size, "per", "decimal", els), del, els.costRow);
+  $("sizeRows").append(row);
+  for (const key of ["ratio", "order", "actual"]) {
+    const line = document.createElement("label");
+    line.className = "size-line";
+    const label = document.createElement("span");
+    label.className = "name";
+    els.names.push(label);
+    const out = els[key + "Out"] = document.createElement("output");
+    line.append(label, sizeInput(size, key, "numeric", els), out);
+    $(key + "Rows").append(line);
+  }
+  sizeEls.set(size.id, els);
+}
+
+function renderSizes() {
+  sizeEls.clear();
+  for (const id of ["sizeRows", "ratioRows", "orderRows", "actualRows"]) $(id).replaceChildren();
+  batch.cut.sizes.forEach(buildSize);
+}
 
 function refreshCut() {
   const { cut } = batch;
   const c = calcCut(batch);
-  const fields = [
-    ["cutFire", cut.fire, c.fire], ["cutPer", cut[perKey()], c.per], ["cutPrice", cut[priceKey()], c.price],
-    ["cutTarget", cut.target, c.target], ["cutActual", cut.actual, c.actual]
-  ];
-  for (const [id, value, parsed] of fields) {
-    setValue($(id), value);
-    $(id).classList.toggle("invalid", value.trim() !== "" && parsed === null);
-  }
-  $("cutPer").placeholder = cut.unit === "g" ? "örn. 250" : "örn. 1,20";
-  $("cutPrice").placeholder = "örn. 300";
+  const mark = (input, value, bad) => {
+    setValue(input, value);
+    input.classList.toggle("invalid", bad);
+  };
+  const pcs = (n) => format(n, 0, 0) + " adet";
+  const abs2 = (n) => format(Math.abs(n), 2, 2);
+
+  mark($("cutProduct"), cut.product, false);
+  mark($("cutFire"), cut.fire, c.fire === null);
+  mark($("cutPrice"), cut[priceKey()], cut[priceKey()].trim() !== "" && c.price === null);
   $("unitM").setAttribute("aria-pressed", cut.unit === "m");
   $("unitG").setAttribute("aria-pressed", cut.unit === "g");
   $("priceKg").setAttribute("aria-pressed", cut.priceUnit === "kg");
   $("priceM").setAttribute("aria-pressed", cut.priceUnit === "m");
+  $("perHead").textContent = cut.unit === "g" ? "Tanesine giden gram" : "Tanesine giden metre";
+  // Bölüm kapalıyken de fire hesaba katıldığı belli olsun
+  $("fireTitle").textContent = "Fire (isteğe bağlı)" + (c.fire ? ": %" + format(c.fire, 0, 2) : "");
+  $("fireNote").hidden = c.fire !== null;
+  if (c.fire === null) $("fireBox").open = true;
 
-  const badFire = cut.fire.trim() !== "" && c.fire === null;
-  const needed = [];
-  if (!c.complete) needed.push(calcTotals(batch).missing ? "bütün topların kilosu ve metresi" : "toplar");
-  if (c.fire === null) needed.push("fire");
-  if (!c.per) needed.push("ürün başı kumaş");
-  if (!c.price) needed.push("fiyat");
-  $("cutNote").hidden = !badFire && !needed.length;
-  $("cutNote").classList.toggle("error", badFire);
-  $("cutNote").textContent = badFire ? "Fire 0 ile 100 arasında olmalı, 100 olamaz." : "Eksik: " + needed.join(", ");
-  $("actualNote").hidden = !c.tooMany;
-  $("actualNote").textContent = "Bu kadar ürün bu kumaştan çıkmaz. Adedi, ürün başı kumaşı ve topları kontrol edin.";
+  cut.sizes.forEach((size, i) => {
+    const els = sizeEls.get(size.id);
+    const x = c.sizes[i];
+    mark(els.name, size.name, false);
+    mark(els.per, size[perKey()], size[perKey()].trim() !== "" && !x.per);
+    els.name.setAttribute("aria-label", "Beden adı");
+    els.per.setAttribute("aria-label", x.name + " tanesine giden kumaş");
+    els.per.placeholder = cut.unit === "g" ? "gram" : "metre";
+    els.del.setAttribute("aria-label", x.name + " bedenini sil");
+    for (const label of els.names) label.textContent = x.name;
+    for (const key of ["ratio", "order", "actual"]) {
+      mark(els[key], size[key], x[key] === null);
+      els[key].placeholder = "0";
+    }
+    els.costRow.hidden = x.unitCost === null;
+    els.cost.textContent = x.unitCost === null ? "" : formatTL(x.unitCost, 2);
+    els.ratioOut.textContent = x.pieces === null ? "" : pcs(x.pieces);
+    els.orderOut.textContent = x.needM === null ? "" : formatM(x.needM) + " m";
+    els.actualOut.textContent = x.realCost === null ? "" : formatTL(x.realCost, 2);
+  });
+
+  // Her bölüm kendi eksiğini söyler; hiçbir şey yazılmamışsa susar
+  const problem = (sum, needsStock) => {
+    if (sum.invalid.length) return "Adet tam sayı olmalı: " + sum.invalid.join(", ");
+    if (sum.noSize.length) return "Beden tablosunda ölçüsü eksik: " + sum.noSize.join(", ");
+    if (!sum.count || !needsStock || c.complete) return "";
+    return c.totals.missing ? "Bütün topların kilosu ve metresi yazılmalı." : "Önce yukarıya topları girin.";
+  };
+  const note = (id, text) => { $(id).hidden = !text; $(id).textContent = text; };
+  note("ratioNote", problem(c.ratio, true) ||
+    (c.series === 0 ? "Eldeki kumaş bir tam seriye yetmiyor." : ""));
+  note("orderNote", problem(c.order, false) ||
+    (c.order.count && c.fire !== null && c.needM === null ? "Metre ve kilo için partinin enini ve gramajını yazın." : ""));
+  note("actualNote", problem(c.actual, true) ||
+    (c.tooMany ? "Bu kadar ürün bu kumaştan çıkmaz. Adetleri, beden tablosunu ve topları kontrol edin." : ""));
 
   const show = (id, value, text) => { $(id).textContent = value === null ? "–" : text(value); };
-  const abs2 = (n) => format(Math.abs(n), 2, 2);
-  show("outUsable", c.usableM, (n) => formatM(n) + " m");
-  show("outPieces", c.pieces, (n) => format(n, 0, 0) + " adet");
+  $("row-outCost").hidden = c.cost === null;
   show("outCost", c.cost, (n) => formatTL(n));
-  show("outUnitCost", c.unitCost, (n) => formatTL(n, 2));
+  show("outSeries", c.series, (n) => format(n, 0, 0) + " seri");
+  show("outPieces", c.pieces, pcs);
+  show("outLeft", c.leftM, (n) => formatM(n) + " m");
+  show("outOrder", c.order.count && !c.order.invalid.length ? c.order.count : null, pcs);
   show("outNeedM", c.needM, (n) => formatM(n) + " m");
   show("outNeedKg", c.needKg, (n) => formatM(n) + " kg");
+  show("outStock", c.complete ? c.totals.m : null, (n) => formatM(n) + " m");
+  show("outEnough", c.enough, (yes) => (yes ? "Yetiyor, " : "") + formatM(c.gapM) + (yes ? " m artar" : " m eksik"));
+  $("row-outEnough").classList.toggle("good", c.enough === true);
+  $("row-outEnough").classList.toggle("short", c.enough === false);
+  show("outActual", c.actualCount, pcs);
   show("outRealFire", c.realFire, (n) => "%" + formatM(n));
   show("outRealCost", c.realCost, (n) => formatTL(n, 2));
-  show("outDiffPieces", c.diffPieces, (n) => signed(n, format(Math.abs(n), 0, 0) + " adet"));
+  show("outDiffPieces", c.diffPieces, (n) => signed(n, pcs(Math.abs(n))));
   show("outDiffFire", c.diffFire, (n) => signed(n, abs2(n) + " puan"));
   show("outDiffCost", c.diffCost, (n) => signed(n, abs2(n) + " TL"));
 }
@@ -669,6 +900,7 @@ function renderAll() {
   if (document.activeElement) document.activeElement.blur();
   rows.clear();
   $("rolls").replaceChildren(...batch.rolls.map(buildRow));
+  renderSizes();
   refreshAll();
 }
 
@@ -772,6 +1004,156 @@ function isEnter(e) {
   return (e.key === "Enter" || e.keyCode === 13) && !e.isComposing;
 }
 
+/* ---------- Beden tablosu ---------- */
+
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"];
+
+// Son bedenden sıradakini tahmin eder: XL -> XXL, 38 -> 40
+function nextSizeName(sizes) {
+  const names = sizes.map((x) => x.name.trim().toUpperCase());
+  const last = names[names.length - 1] || "";
+  let next = SIZE_ORDER[SIZE_ORDER.indexOf(last) + 1];
+  if (!SIZE_ORDER.includes(last)) {
+    const step = Number(last) - Number(names[names.length - 2]) || 2;
+    next = /^\d{1,3}$/.test(last) ? String(Number(last) + step) : "";
+  }
+  return next && !names.includes(next) ? next : "";
+}
+
+function addSize() {
+  const size = makeSize(nextSizeName(batch.cut.sizes));
+  batch.cut.sizes.push(size);
+  buildSize(size);
+  changed();
+  const els = sizeEls.get(size.id);
+  (size.name ? els.per : els.name).focus();
+}
+
+function removeSize(size) {
+  const { cut } = batch;
+  const index = cut.sizes.indexOf(size);
+  if (index < 0) return;
+  cut.sizes.splice(index, 1);
+  const filler = cut.sizes.length ? null : makeSize();
+  if (filler) cut.sizes.push(filler);
+  renderSizes();
+  changed();
+  toast(sizeName(size, index) + " silindi.", "Geri al", () => {
+    if (batch.cut !== cut) return;
+    if (filler && !sizeFilled(filler)) cut.sizes = cut.sizes.filter((x) => x !== filler);
+    cut.sizes.splice(index, 0, size);
+    renderSizes();
+    changed();
+  });
+}
+
+const sizeFilled = (x) => [x.name, x.perM, x.perG, x.ratio, x.order, x.actual].some((v) => v.trim());
+const sameName = (a, b) => a.trim().toLocaleLowerCase("tr") === b.trim().toLocaleLowerCase("tr");
+
+function readTables() {
+  const list = readStore(TABLES_KEY);
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x.name === "string").map((x) => ({
+    name: x.name, unit: x.unit === "g" ? "g" : "m", sizes: cleanSizes(x.sizes)
+  }));
+}
+
+// Tabloda yalnız beden adları ve ölçüler durur; seri ve sipariş adetleri partiye aittir
+function tableOf(cut) {
+  return {
+    name: cut.product.trim(), unit: cut.unit,
+    sizes: cut.sizes.filter((x) => x.name.trim() || x.perM.trim() || x.perG.trim())
+      .map(({ name, perM, perG }) => ({ name, perM, perG }))
+  };
+}
+const tableText = (table) => JSON.stringify([table.unit, table.sizes.map((x) => [x.name, x.perM, x.perG])]);
+const hasMeasures = (cut) => cut.sizes.some((x) => x.perM.trim() || x.perG.trim());
+
+async function saveTable() {
+  const table = tableOf(batch.cut);
+  if (!table.name) {
+    toast("Önce ürün adını yazın.");
+    $("cutProduct").focus();
+    return;
+  }
+  if (!hasMeasures(batch.cut)) {
+    toast("Önce beden ölçülerini yazın.");
+    return;
+  }
+  const old = readTables().find((x) => sameName(x.name, table.name));
+  if (old && tableText(old) !== tableText(table) &&
+    !(await ask(`"${old.name}" zaten kayıtlı. Yeni ölçüler üstüne yazılsın mı?`, "Üstüne yaz"))) return;
+  const list = readTables().filter((x) => !sameName(x.name, table.name));
+  list.push(table);
+  list.sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  toast(writeStore(TABLES_KEY, list) ? `"${table.name}" tablosu kaydedildi.` : "Kaydedilemedi. Tarayıcı hafızası kapalı ya da dolu.");
+}
+
+async function pickTable(table) {
+  const { cut } = batch;
+  const current = tableText(tableOf(cut));
+  const stored = readTables().some((x) => tableText(x) === current);
+  if (hasMeasures(cut) && !stored &&
+    !(await ask("Ekrandaki beden tablosu kaydedilmemiş. Yerine seçilen tablo gelsin mi?", "Değiştir"))) return;
+  // Aynı adlı bedenlerin seri ve sipariş adetleri korunur
+  const old = [...cut.sizes];
+  const sizes = cleanSizes(table.sizes).map((size) => {
+    const i = old.findIndex((x) => x.name.trim() && sameName(x.name, size.name));
+    if (i < 0) return size;
+    const [{ ratio, order, actual }] = old.splice(i, 1);
+    return { ...size, ratio, order, actual };
+  });
+  cut.product = table.name;
+  cut.unit = table.unit;
+  cut.sizes = sizes.length ? sizes : [makeSize()];
+  $("tableDialog").close();
+  renderSizes();
+  changed();
+}
+
+function renderTables() {
+  const box = $("tableList");
+  const list = readTables();
+  box.replaceChildren();
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.textContent = "Henüz kayıtlı ürün yok. Beden tablosunu doldurup \"Tabloyu kaydet\" düğmesine basın.";
+    box.append(p);
+  }
+  for (const table of list) {
+    const key = table.unit === "g" ? "perG" : "perM";
+    const info = table.sizes.map((x, i) => `${sizeName(x, i)} ${x[key].trim() || "–"}`).join(" · ");
+    box.append(savedItem(table.name, `${info} (${table.unit === "g" ? "gram" : "metre"})`, "Seç", () => pickTable(table), async () => {
+      if (!(await ask(`"${table.name}" tablosu silinsin mi? Geri alınamaz.`, "Sil"))) return;
+      if (writeStore(TABLES_KEY, readTables().filter((x) => !sameName(x.name, table.name)))) renderTables();
+    }));
+  }
+}
+
+// Kayıt listelerindeki bir satır: başlık, bilgi, seç ve sil düğmeleri
+function savedItem(titleText, infoText, openLabel, onOpen, onDelete) {
+  const item = document.createElement("div");
+  item.className = "saved";
+  const title = document.createElement("strong");
+  title.textContent = titleText;
+  const info = document.createElement("p");
+  info.textContent = infoText;
+  const pair = document.createElement("div");
+  pair.className = "pair";
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "primary";
+  open.textContent = openLabel;
+  open.onclick = onOpen;
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "danger";
+  del.textContent = "Sil";
+  del.onclick = onDelete;
+  pair.append(open, del);
+  item.append(title, info, pair);
+  return item;
+}
+
 /* ---------- Mesaj ve onay ---------- */
 
 let toastTimer = 0;
@@ -808,8 +1190,11 @@ function batchTitle(b) {
 }
 
 function hasContent(b) {
-  const { unit, priceUnit, ...values } = b.cut;
-  return Boolean(calcTotals(b).count || [b.fabric, b.color, ...Object.values(values)].some((v) => v.trim()));
+  const { product, fire, priceKg, priceM, sizes } = b.cut;
+  // Hazır gelen S, M, L, XL adları içerik sayılmaz
+  const texts = [b.fabric, b.color, product, fire, priceKg, priceM,
+    ...sizes.flatMap((x) => [x.perM, x.perG, x.ratio, x.order, x.actual])];
+  return Boolean(calcTotals(b).count || texts.some((v) => v.trim()));
 }
 
 function saveBatch() {
@@ -840,6 +1225,8 @@ async function canLeaveBatch() {
 
 function switchBatch(next) {
   batch = next;
+  $("fireBox").open = false;
+  $("actualBox").open = false;
   renderAll();
   writeStore(DRAFT_KEY, batch);
   window.scrollTo(0, 0);
@@ -857,29 +1244,12 @@ function renderSaved() {
   for (const raw of list) {
     const b = cleanBatch(raw);
     const t = calcTotals(b);
-    const item = document.createElement("div");
-    item.className = "saved";
-    const title = document.createElement("strong");
-    title.textContent = batchTitle(b);
-    const info = document.createElement("p");
     const date = raw.savedAt ? new Date(raw.savedAt).toLocaleDateString("tr-TR") + " · " : "";
-    info.textContent = `${date}${t.count} top · ${formatKg(t.kg)} kg · ${formatM(t.m)} m`;
-    const pair = document.createElement("div");
-    pair.className = "pair";
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "primary";
-    open.textContent = "Aç";
-    open.onclick = async () => {
+    box.append(savedItem(batchTitle(b), `${date}${t.count} top · ${formatKg(t.kg)} kg · ${formatM(t.m)} m`, "Aç", async () => {
       if (!(await canLeaveBatch())) return;
       $("listDialog").close();
       switchBatch({ ...b, dirty: false });
-    };
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "danger";
-    del.textContent = "Sil";
-    del.onclick = async () => {
+    }, async () => {
       if (!(await ask(`"${batchTitle(b)}" partisi silinsin mi? Geri alınamaz.`, "Sil"))) return;
       if (!writeStore(SAVED_KEY, readSaved().filter((x) => x.id !== b.id))) return;
       if (batch.id === b.id) { // ekrandaki parti silindiyse yazılanlar taslak olarak kalır
@@ -887,10 +1257,7 @@ function renderSaved() {
         changed();
       }
       renderSaved();
-    };
-    pair.append(open, del);
-    item.append(title, info, pair);
-    box.append(item);
+    }));
   }
 }
 
@@ -899,28 +1266,44 @@ function renderSaved() {
 // Yalnız hesaplanabilen kesim sonuçlarını yazar. Tutar ve maliyet ancak withPrices ile girer.
 function buildCutSummary(b, withPrices) {
   const c = calcCut(b);
-  const lines = [];
-  if (c.usableM !== null) lines.push(`Kullanılabilir: ${formatM(c.usableM)} m`);
-  if (c.pieces !== null) lines.push(`Tahmini: ${format(c.pieces, 0, 0)} adet`);
-  if (withPrices && c.cost !== null) lines.push(`Kumaş tutarı: ${formatTL(c.cost)}`);
-  if (withPrices && c.unitCost !== null) lines.push(`Tahmini tanesi: ${formatTL(c.unitCost, 2)}`);
+  const perText = (n) => (b.cut.unit === "g" ? format(n, 0, 2) + " g" : format(n, 2, 3) + " m");
+  const list = (key, text) => c.sizes.filter((x) => x[key]).map((x) => `${x.name} ${text(x[key])}`).join(", ");
+  const num = (n) => format(n, 0, 0);
+  const parts = [];
+  if (c.series !== null) {
+    parts.push([`Seri: ${list("ratio", num)}`, `${num(c.series)} tam seri, ${num(c.pieces)} adet`,
+      ...(c.series ? [`Adetler: ${list("pieces", num)}`] : []), `Artan: ${formatM(c.leftM)} m`]);
+  }
   if (c.needM !== null || c.needKg !== null) {
     const need = [c.needM !== null && formatM(c.needM) + " m", c.needKg !== null && formatM(c.needKg) + " kg"].filter(Boolean);
-    lines.push(`${format(c.target, 0, 0)} adet için: ${need.join(", ")}`);
+    const lines = [`Sipariş: ${list("order", num)} (${num(c.order.count)} adet)`, `Gereken: ${need.join(", ")}`];
+    if (c.enough !== null) lines.push(c.enough ? `Eldeki yetiyor, ${formatM(c.gapM)} m artar` : `Eksik: ${formatM(c.gapM)} m`);
+    parts.push(lines);
   }
-  if (c.realFire !== null || c.realCost !== null) {
-    lines.push(`Gerçekte çıkan: ${format(c.actual, 0, 0)} adet`);
+  if (c.actualCount !== null) {
+    const lines = [`Kesimden çıkan: ${list("actual", num)} (${num(c.actualCount)} adet)`];
     if (c.realFire !== null) lines.push(`Gerçek fire: %${formatM(c.realFire)}`);
-    if (withPrices && c.realCost !== null) {
-      const diff = c.diffCost ? ` (tahminden ${format(Math.abs(c.diffCost), 2, 2)} TL ${c.diffCost > 0 ? "fazla" : "az"})` : "";
-      lines.push(`Gerçek tanesi: ${formatTL(c.realCost, 2)}${diff}`);
-    }
+    parts.push(lines);
   }
-  if (!lines.length) return lines;
-  const inputs = [];
-  if (c.fire !== null) inputs.push("Fire %" + format(c.fire, 0, 2));
-  if (c.per) inputs.push("ürün başı " + (b.cut.unit === "g" ? format(c.per, 0, 2) + " g" : format(c.per, 2, 3) + " m"));
-  return inputs.length ? [inputs.join(", "), ...lines] : lines;
+  if (withPrices) {
+    const lines = [];
+    if (c.cost !== null) lines.push(`Kumaş tutarı: ${formatTL(c.cost)}`);
+    const costs = list("unitCost", (n) => formatTL(n, 2));
+    if (costs) lines.push(`Tanesine düşen kumaş: ${costs}`);
+    if (c.realCost !== null) {
+      const diff = c.diffCost ? ` (tahminden ${format(Math.abs(c.diffCost), 2, 2)} TL ${c.diffCost > 0 ? "fazla" : "az"})` : "";
+      lines.push(`Gerçek ortalama tanesi: ${formatTL(c.realCost, 2)}${diff}`);
+    }
+    if (lines.length) parts.push(lines);
+  }
+  if (!parts.length) return [];
+  const head = [];
+  if (b.cut.product.trim()) head.push(b.cut.product.trim());
+  const table = list("per", perText);
+  if (table) head.push(table);
+  if (c.fire) head.push("Fire %" + format(c.fire, 0, 2));
+  if (head.length) parts.unshift(head);
+  return parts.flatMap((lines, i) => (i ? ["", ...lines] : lines));
 }
 
 function buildSummary(b, withPrices = false) {
@@ -969,7 +1352,8 @@ async function shareBatch() {
     return;
   }
   // Fiyat girilmemişse sorulacak bir şey yok, doğrudan kopyala
-  if (calcCut(batch).cost === null) {
+  const c = calcCut(batch);
+  if (c.cost === null && c.sizes.every((x) => x.unitCost === null)) {
     await copySummary(false);
     return;
   }
@@ -1012,22 +1396,24 @@ headerFields.forEach(([id, key], i) => {
 });
 for (const id of ["defWidth", "defGsm"]) $(id).addEventListener("focus", (e) => e.target.select());
 
-const cutFields = [["cutFire", () => "fire"], ["cutPer", perKey], ["cutPrice", priceKey], ["cutTarget", () => "target"], ["cutActual", () => "actual"]];
-cutFields.forEach(([id, key], i) => {
+for (const [id, key] of [["cutProduct", () => "product"], ["cutPrice", priceKey], ["cutFire", () => "fire"]]) {
   const input = $(id);
-  input.addEventListener("focus", () => input.select());
+  if (id !== "cutProduct") input.addEventListener("focus", () => input.select());
   input.addEventListener("input", () => {
     batch.cut[key()] = input.value;
-    if (key() === "perM" && parseNum(input.value) > 10) toast("Metre olarak yazılır. 120 cm için 1,20 yazın.");
     changed();
   });
   input.addEventListener("keydown", (e) => {
     if (!isEnter(e)) return;
     e.preventDefault();
-    if (cutFields[i + 1]) $(cutFields[i + 1][0]).focus();
+    if (id === "cutProduct") sizeEls.get(batch.cut.sizes[0].id).per.focus();
     else input.blur();
   });
-});
+}
+$("addSize").onclick = addSize;
+$("saveTable").onclick = saveTable;
+$("pickTable").onclick = () => { renderTables(); $("tableDialog").showModal(); };
+$("closeTables").onclick = () => $("tableDialog").close();
 for (const [id, key, value] of [["unitM", "unit", "m"], ["unitG", "unit", "g"], ["priceKg", "priceUnit", "kg"], ["priceM", "priceUnit", "m"]]) {
   $(id).onclick = () => { batch.cut[key] = value; changed(); };
 }
