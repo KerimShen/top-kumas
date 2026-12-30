@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="format-detection" content="telephone=no">
+<title>Top Kumaş Hesabı</title>
+<meta name="theme-color" content="#14202e">
+<meta name="apple-mobile-web-app-title" content="Top Kumaş">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #eceff3; --card: #fff; --ink: #14202e; --muted: #51606f; --line: #b4bfca;
+    --main: #14508c; --manual-ink: #9a3b00; --manual-bg: #ffe9d1; --bad: #b3201b;
+    --bar-height: 170px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-padding: 12px 0 calc(var(--bar-height) + 12px); -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 18px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: calc(var(--bar-height) + 16px);
+  }
+  button, input { font: inherit; color: inherit; }
+  button {
+    min-height: 54px; padding: 6px 12px; border: 2px solid var(--main); border-radius: 10px;
+    background: #fff; color: var(--main); font-weight: 700; cursor: pointer; touch-action: manipulation;
+  }
+  button.primary { background: var(--main); color: #fff; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  button.danger.primary { background: var(--bad); color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f2a900; outline-offset: 1px; }
+
+  main, .top, .bar-inner { max-width: 1000px; margin: 0 auto; padding: 0 10px; }
+  .top { display: flex; gap: 8px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
+  .top > div { flex: 1; min-width: 0; }
+  h1 { font-size: 21px; line-height: 1.15; margin: 0; }
+  #status { font-size: 15px; color: var(--muted); }
+
+  .card { background: var(--card); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  label { display: block; min-width: 0; font-size: 15px; color: var(--muted); }
+  input {
+    display: block; width: 100%; min-width: 0; height: 54px; padding: 0 9px; margin-top: 2px;
+    border: 2px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink);
+    font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  input::placeholder { color: #8793a0; font-weight: 400; font-size: 18px; }
+  input.manual { color: var(--manual-ink); background: var(--manual-bg); border-color: #d8843c; }
+  input.invalid { color: var(--bad); border-color: var(--bad); background: #fdeceb; }
+  .mode { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mode button[aria-pressed="true"] { background: var(--main); color: #fff; }
+  .legend { margin: 0 2px 8px; font-size: 15px; color: var(--muted); }
+  .legend b { color: var(--manual-ink); background: var(--manual-bg); padding: 1px 6px; border-radius: 5px; }
+  .notice { background: #fff3c9; border: 2px solid #c99700; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+
+  .roll { display: grid; gap: 8px; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; }
+  .roll .f-no { grid-column: span 3; }
+  .roll .f-kg { grid-column: span 4; }
+  .roll .f-m  { grid-column: span 5; }
+  .roll .f-width, .roll .f-gsm { grid-column: span 4; }
+  .roll .del { grid-column: span 4; }
+  .roll .warn {
+    grid-column: 1 / -1 !important; margin: 0; padding: 8px 10px; border-radius: 9px;
+    background: #f28a00; color: #14202e; font-size: 17px; font-weight: 700;
+  }
+  .roll.measured .f-gsm { grid-column: span 5; color: #0b5d3b; font-weight: 700; }
+  .roll.measured .del { grid-column: span 3; }
+  .roll.measured .f-gsm input { color: #0b5d3b; background: #e2f4ea; border-color: #3b946b; }
+  .f-kg input { border-color: var(--main); }
+
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ink); color: #fff;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .totals { display: grid; grid-template-columns: 2fr 4fr 5fr; gap: 8px; }
+  .totals div { min-width: 0; font-size: 15px; color: #c3cedb; }
+  .totals strong {
+    display: block; color: #fff; font-size: clamp(20px, 6.2vw, 30px); line-height: 1.15;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  #missing { color: #ffd27a; font-size: 15px; }
+  .actions { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .actions button { padding: 6px 4px; border-color: #fff; }
+  .actions .primary { background: #f2a900; border-color: #f2a900; color: #14202e; }
+  /* Klavye açıkken yer kazanmak için yalnız toplam ve "Top ekle" kalır */
+  .kb .actions { grid-template-columns: 1fr; margin-top: 4px; }
+  .kb .actions .secondary { display: none; }
+  .kb .actions button { min-height: 46px; }
+
+  dialog {
+    width: min(560px, calc(100vw - 20px)); max-height: 88vh; max-height: 88dvh; overflow: auto;
+    border: 0; border-radius: 14px; padding: 16px; color: var(--ink);
+  }
+  dialog::backdrop { background: rgba(10, 20, 30, .6); }
+  dialog h2 { margin: 0 0 10px; font-size: 22px; }
+  dialog p { margin: 0 0 14px; overflow-wrap: anywhere; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .saved { border-top: 1px solid var(--line); padding: 12px 0; }
+  .saved strong { font-size: 20px; overflow-wrap: anywhere; }
+  .saved p { margin: 2px 0 8px; color: var(--muted); font-size: 16px; }
+  #closeList { width: 100%; }
+  textarea { width: 100%; height: 240px; font: inherit; margin-bottom: 10px; }
+
+  #toast {
+    position: fixed; left: 10px; right: 10px; bottom: calc(var(--bar-height) + 10px); z-index: 6;
+    max-width: 560px; margin: 0 auto; background: #20303f; color: #fff; border: 1px solid #7e8fa0;
+    border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+  }
+  #toast span { flex: 1; }
+
+  @media (min-width: 760px) {
+    .grid.batch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .roll { grid-template-columns: 1fr 1.4fr 1.6fr 1.1fr 1.1fr 90px; }
+    .roll > * { grid-column: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Top Kumaş Hesabı</h1><span id="status"></span></div>
+  <button id="newBatch" type="button">Yeni</button>
+  <button id="openList" type="button">Partiler</button>
+</header>
+
+<main>
+  <div id="storageNotice" class="notice" hidden>Bu tarayıcı kayıt tutmuyor. Sayfa kapanınca yazdıklarınız silinir. Dosyayı Chrome gibi bir tarayıcıda açın.</div>
+
+  <section class="card grid batch" aria-label="Parti bilgisi">
+    <label>Kumaş adı<input id="fabric" autocomplete="off" enterkeyhint="go" maxlength="60"></label>
+    <label>Renk<input id="color" autocomplete="off" enterkeyhint="go" maxlength="40"></label>
+    <label>En (m)<input id="defWidth" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="örn. 1,60"></label>
+    <label>Gramaj (g/m²)<input id="defGsm" inputmode="decimal" autocomplete="off" enterkeyhint="go" placeholder="örn. 200"></label>
+    <div class="mode" role="group" aria-label="Kumaş tipi">
+      <button id="modeOpen" type="button">Açık en</button>
+      <button id="modeTube" type="button">Tüp</button>
+    </div>
+  </section>
+
+  <p class="legend"><b>Turuncu</b> değer elle değiştirilmiştir.</p>
+  <section id="rolls" aria-label="Toplar"></section>
+</main>
+
+<footer class="bar" id="bar">
+  <div class="bar-inner">
+    <div class="totals">
+      <div>Top<strong id="totalCount">0</strong></div>
+      <div>Kilo<strong id="totalKg">0</strong></div>
+      <div>Metre<strong id="totalM">0,00</strong></div>
+    </div>
+    <div id="missing" hidden></div>
+    <div class="actions">
+      <button id="addRoll" type="button" class="primary">+ Top ekle</button>
+      <button id="save" type="button" class="secondary">Kaydet</button>
+      <button id="share" type="button" class="secondary">Paylaş</button>
+    </div>
+  </div>
+</footer>
+
+<div id="toast" role="status" hidden><span></span><button type="button" hidden></button></div>
+
+<dialog id="listDialog">
+  <h2>Kayıtlı partiler</h2>
+  <div id="savedList"></div>
+  <button id="closeList" type="button">Kapat</button>
+</dialog>
+<dialog id="confirmDialog">
+  <p id="confirmText"></p>
+  <div class="pair">
+    <button type="button" id="confirmNo">Vazgeç</button>
+    <button type="button" id="confirmYes" class="danger primary"></button>
+  </div>
+</dialog>
+<dialog id="copyDialog">
+  <h2>Yazıyı seçip kopyalayın</h2>
+  <textarea id="copyText" readonly></textarea>
+  <button type="button" id="closeCopy">Kapat</button>
+</dialog>
+
+<script>
+"use strict";
+
+const DRAFT_KEY = "topkumas.draft.v1";
+const SAVED_KEY = "topkumas.saved.v1";
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Sayılar ---------- */
+
+// "1,70" ve "1.70" kabul edilir. Boş, sıfır, eksi ya da harfli girişte null döner.
+function parseNum(text) {
+  let s = String(text ?? "").replace(/\s/g, "");
+  // İkisi birden varsa sondaki ondalık ayracıdır: 1.250,5
+  if (s.includes(",") && s.includes(".")) {
+    s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "") : s.replace(/,/g, "");
+  }
+  s = s.replace(",", ".");
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// Kayan nokta hatasını temizleyip yuvarlar
+function round2(n) {
+  return Math.round(Number((n * 100).toPrecision(13))) / 100;
+}
+
+function format(n, min, max, grouping = true) {
+  return n.toLocaleString("tr-TR", { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: grouping });
+}
+const formatM = (n) => format(round2(n), 2, 2);
+const formatKg = (n) => format(n, 0, 3);
+const plain = (n, min) => format(round2(n), min, 2, false);
+
+/* ---------- Veri ---------- */
+
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+// width / gsm null ise partinin varsayılanı kullanılır; doluysa elle girilmiştir.
+// kg ve m yalnız elle yazılan değeri tutar; boş olan ötekinden hesaplanır.
+// İkisi de elle yazıldıysa ikisi de korunur, topun gerçek gramajı ölçülür.
+// kgAuto: kiloyu kullanıcı yazmadı, metreden hesaplanıp sabitlendi (tartı değeri sayılmaz).
+function makeRoll(no) {
+  return { id: newId(), no, kg: "", m: "", kgAuto: false, width: null, gsm: null };
+}
+
+function makeBatch() {
+  return { id: null, fabric: "", color: "", width: "", gsm: "", mode: "open", dirty: false, rolls: [makeRoll("1")] };
+}
+
+// Kayıttan gelen veriyi güvenli hale getirir
+function cleanBatch(raw) {
+  const text = (v) => (typeof v === "string" ? v : "");
+  const batch = makeBatch();
+  if (!raw || typeof raw !== "object") return batch;
+  batch.id = text(raw.id) || null;
+  for (const key of ["fabric", "color", "width", "gsm"]) batch[key] = text(raw[key]);
+  batch.mode = raw.mode === "tube" ? "tube" : "open";
+  batch.dirty = Boolean(raw.dirty);
+  if (Array.isArray(raw.rolls) && raw.rolls.length) {
+    batch.rolls = raw.rolls.filter(Boolean).map((r) => ({
+      id: newId(), no: text(r.no), kg: text(r.kg), m: text(r.m),
+      kgAuto: r.kgAuto === true,
+      width: text(r.width) || null, gsm: text(r.gsm) || null
+    }));
+    if (!batch.rolls.length) batch.rolls = [makeRoll("1")];
+  }
+  return batch;
+}
+
+/* ---------- Hesap ---------- */
+
+// Açık en: metre = kilo × 1000 / (gramaj × en). Tüpte kumaş çift kat olduğu için en × 2.
+function calcRoll(batch, roll) {
+  const width = parseNum(roll.width ?? batch.width);
+  const gsm = parseNum(roll.gsm ?? batch.gsm);
+  const fullWidth = width ? width * (batch.mode === "tube" ? 2 : 1) : null;
+  const gramsPerMeter = fullWidth && gsm ? gsm * fullWidth : null;
+  const kg = parseNum(roll.kg);
+  const m = parseNum(roll.m);
+  if (kg && m && !roll.kgAuto) {
+    // Kilo da metre de elle girildi: gerçek gramaj = kilo × 1000 / (metre × en)
+    return { kg, m, measured: true, measuredGsm: fullWidth ? kg * 1000 / (m * fullWidth) : null };
+  }
+  if (m) return { m, kg: gramsPerMeter ? round2(m * gramsPerMeter / 1000) || null : null };
+  return { kg, m: kg && gramsPerMeter ? kg * 1000 / gramsPerMeter : null };
+}
+
+const GSM_TOLERANCE = 0.05; // varsayılan gramajdan izin verilen sapma: %5
+
+// Ölçülen gramaj sınırı aşıyorsa sapma oranını (0,07 gibi), aşmıyorsa null döndürür
+function gsmDeviation(batch, measuredGsm) {
+  const expected = parseNum(batch.gsm);
+  if (!expected || !measuredGsm) return null;
+  const ratio = measuredGsm / expected - 1;
+  // Küçük pay, tam %5'in kayan nokta hatasıyla sınırı aşmasını önler
+  return Math.abs(ratio) > GSM_TOLERANCE + 1e-9 ? ratio : null;
+}
+
+// Boş toplar sayılmaz
+function calcTotals(batch) {
+  const t = { count: 0, kg: 0, m: 0, missing: 0 };
+  for (const roll of batch.rolls) {
+    const c = calcRoll(batch, roll);
+    if (!c.kg && !c.m) continue;
+    t.count++;
+    t.kg += c.kg || 0;
+    t.m += c.m || 0;
+    if (!c.kg || !c.m) t.missing++;
+  }
+  return t;
+}
+
+/* ---------- Tarayıcı hafızası ---------- */
+
+function readStore(key) {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    // Bozuk kaydın üstüne yazmadan önce bir kopyasını sakla
+    try { if (raw) localStorage.setItem(key + ".broken", raw); } catch { /* hafıza kapalı */ }
+    return null;
+  }
+}
+
+function writeStore(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    $("storageNotice").hidden = false;
+    return false;
+  }
+}
+
+function readSaved() {
+  const list = readStore(SAVED_KEY);
+  return Array.isArray(list) ? list.filter((b) => b && b.id) : [];
+}
+
+/* ---------- Ekran ---------- */
+
+let batch = cleanBatch(readStore(DRAFT_KEY));
+const rows = new Map(); // top id -> giriş kutuları
+
+function setValue(input, value) {
+  // Yazılmakta olan kutuya dokunma, imleç kaymasın
+  if (input !== document.activeElement && input.value !== value) input.value = value;
+}
+
+function makeField(cls, label, inputMode) {
+  const wrap = document.createElement("label");
+  wrap.className = "f-" + cls;
+  wrap.textContent = label;
+  const input = document.createElement("input");
+  input.inputMode = inputMode;
+  input.autocomplete = "off";
+  // "next" Android'de Enter yerine odağı kendisi kaydırıyor; "go" gerçek Enter gönderir
+  input.enterKeyHint = "go";
+  wrap.append(input);
+  return { wrap, input };
+}
+
+function buildRow(roll) {
+  const el = document.createElement("div");
+  el.className = "card roll";
+  const f = {
+    no: makeField("no", "Top no", "numeric"),
+    kg: makeField("kg", "Kilo", "decimal"),
+    m: makeField("m", "Metre", "decimal"),
+    width: makeField("width", "En (m)", "decimal"),
+    gsm: makeField("gsm", "Gramaj", "decimal")
+  };
+  const row = { el };
+  for (const name of Object.keys(f)) {
+    const input = row[name] = f[name].input;
+    el.append(f[name].wrap);
+    input.addEventListener("focus", () => input.select());
+    input.addEventListener("input", () => editRoll(roll, name, input.value));
+    input.addEventListener("blur", () => setTimeout(() => refreshRow(roll)));
+    input.addEventListener("keydown", (e) => {
+      if (!isEnter(e)) return;
+      e.preventDefault();
+      // Yalnız metre giriliyorsa metreden metreye, yoksa sıradaki kiloya geç
+      goNext(roll, name === "m" && (!roll.kg || roll.kgAuto) ? "m" : "kg");
+    });
+  }
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "danger del";
+  del.textContent = "Sil";
+  del.addEventListener("click", () => removeRoll(roll));
+  row.gsmLabel = f.gsm.wrap.firstChild;
+  row.warn = document.createElement("p");
+  row.warn.className = "warn";
+  row.warn.hidden = true;
+  el.append(del, row.warn);
+  rows.set(roll.id, row);
+  return el;
+}
+
+function refreshRow(roll) {
+  const row = rows.get(roll.id);
+  if (!row) return;
+  const c = calcRoll(batch, roll);
+  setValue(row.no, roll.no);
+  const kgCalculated = c.kg && (!roll.kg || (roll.kgAuto && roll.m));
+  setValue(row.kg, kgCalculated ? plain(c.kg, 0) : roll.kg);
+  setValue(row.m, roll.m || (c.m ? plain(c.m, 2) : ""));
+  setValue(row.width, roll.width ?? batch.width);
+  setValue(row.gsm, c.measured ? (c.measuredGsm ? plain(c.measuredGsm, 2) : "") : roll.gsm ?? batch.gsm);
+  row.gsmLabel.data = c.measured ? "Ölçülen gramaj" : "Gramaj";
+  row.el.classList.toggle("measured", Boolean(c.measured));
+  const deviation = gsmDeviation(batch, c.measuredGsm);
+  row.warn.hidden = deviation === null;
+  if (deviation !== null) {
+    row.warn.textContent = `Dikkat: ölçülen gramaj varsayılandan %${format(Math.abs(deviation) * 100, 0, 2)} ${deviation > 0 ? "yüksek" : "düşük"}.`;
+  }
+
+  const mark = (input, manual) => {
+    input.classList.toggle("manual", manual);
+    input.classList.toggle("invalid", input.value.trim() !== "" && parseNum(input.value) === null);
+  };
+  mark(row.kg, false);
+  mark(row.m, roll.m !== "");
+  mark(row.width, roll.width !== null);
+  mark(row.gsm, roll.gsm !== null && !c.measured);
+  row.el.setAttribute("aria-label", "Top " + roll.no);
+}
+
+function refreshTotals() {
+  const t = calcTotals(batch);
+  $("totalCount").textContent = t.count;
+  $("totalKg").textContent = formatKg(t.kg);
+  $("totalM").textContent = formatM(t.m);
+  $("missing").hidden = !t.missing;
+  $("missing").textContent = t.missing + " top hesaplanamadı: en ve gramajı kontrol edin.";
+  $("status").textContent = batch.dirty ? "Kaydedilmedi" : batch.id ? "Kayıtlı" : "Yeni parti";
+}
+
+function refreshHeader() {
+  setValue($("fabric"), batch.fabric);
+  setValue($("color"), batch.color);
+  setValue($("defWidth"), batch.width);
+  setValue($("defGsm"), batch.gsm);
+  for (const id of ["defWidth", "defGsm"]) {
+    const input = $(id);
+    input.classList.toggle("invalid", input.value.trim() !== "" && parseNum(input.value) === null);
+  }
+  $("modeOpen").setAttribute("aria-pressed", batch.mode === "open");
+  $("modeTube").setAttribute("aria-pressed", batch.mode === "tube");
+}
+
+function refreshAll() {
+  refreshHeader();
+  batch.rolls.forEach(refreshRow);
+  refreshTotals();
+}
+
+function renderAll() {
+  if (document.activeElement) document.activeElement.blur();
+  rows.clear();
+  $("rolls").replaceChildren(...batch.rolls.map(buildRow));
+  refreshAll();
+}
+
+// Her değişiklikte taslak saklanır; sayfa yenilense de kaybolmaz
+function changed() {
+  batch.dirty = true;
+  refreshAll();
+  writeStore(DRAFT_KEY, batch);
+}
+
+/* ---------- Düzenleme ---------- */
+
+function editRoll(roll, name, text) {
+  if (name === "no") {
+    roll.no = text;
+  } else if (name === "kg") {
+    // Metre elle girilmişse geçersiz kilo saklanmaz, metreden hesaplanır
+    roll.kg = parseNum(text) === null && roll.m ? "" : text;
+    roll.kgAuto = false;
+  } else if (name === "m") {
+    // Kilo varken metre silinirse ya da geçersizse metre yine kilodan hesaplanır
+    roll.m = parseNum(text) === null && roll.kg ? "" : text;
+  } else {
+    const c = calcRoll(batch, roll);
+    if (c.measured) {
+      // En değişince iki değer de kalır, yalnız ölçülen gramaj değişir.
+      // Gramajı elle yazmak ölçümü bırakır: kilo kalır, metre hesaplanır.
+      if (name === "gsm" && parseNum(text) !== null) roll.m = "";
+    } else if (roll.m && c.kg) {
+      // Yalnız metre girilmişti: kilo sabit kalır, metre yeniden hesaplanır
+      Object.assign(roll, { kg: plain(c.kg, 0), kgAuto: true, m: "" });
+    }
+    // Boş bırakmak ya da varsayılanın aynısını yazmak varsayılana döndürür
+    const value = parseNum(text);
+    const same = value !== null && value === parseNum(batch[name]);
+    roll[name] = text.trim() === "" || same ? null : text;
+    if (name === "width") warnWidth(value);
+  }
+  changed();
+}
+
+function warnWidth(value) {
+  if (value > 5) toast("En metre olarak yazılır. 160 cm için 1,60 yazın.");
+}
+
+function nextRollNo() {
+  const last = batch.rolls[batch.rolls.length - 1];
+  const match = last && /^(.*?)(\d{1,9})$/.exec(last.no.trim());
+  if (!match) return String(batch.rolls.length + 1);
+  return match[1] + String(Number(match[2]) + 1).padStart(match[2].length, "0");
+}
+
+function focusField(roll, name) {
+  const row = rows.get(roll.id);
+  row[name].focus({ preventScroll: true });
+  row.el.scrollIntoView({ block: "nearest" });
+}
+
+function addRoll(name = "kg") {
+  const last = batch.rolls[batch.rolls.length - 1];
+  const c = last && calcRoll(batch, last);
+  // Sonda boş top varken yenisi açılmaz
+  if (last && !c.kg && !c.m) {
+    focusField(last, name);
+    toast("Önce bu topun kilosunu yazın.");
+    return;
+  }
+  const roll = makeRoll(nextRollNo());
+  batch.rolls.push(roll);
+  $("rolls").append(buildRow(roll));
+  changed();
+  focusField(roll, name);
+}
+
+function goNext(roll, name) {
+  const next = batch.rolls[batch.rolls.indexOf(roll) + 1];
+  if (next) focusField(next, name);
+  else addRoll(name);
+}
+
+function removeRoll(roll) {
+  const target = batch;
+  const index = batch.rolls.indexOf(roll);
+  if (index < 0) return;
+  batch.rolls.splice(index, 1);
+  const filler = batch.rolls.length ? null : makeRoll("1");
+  if (filler) batch.rolls.push(filler);
+  renderAll();
+  changed();
+  toast("Top " + roll.no + " silindi.", "Geri al", () => {
+    if (batch !== target) return;
+    // Yerine açılan boş top hâlâ boşsa kaldır
+    if (filler && !filler.kg && !filler.m) batch.rolls = batch.rolls.filter((r) => r !== filler);
+    batch.rolls.splice(index, 0, roll);
+    renderAll();
+    changed();
+  });
+}
+
+function isEnter(e) {
+  return (e.key === "Enter" || e.keyCode === 13) && !e.isComposing;
+}
+
+/* ---------- Mesaj ve onay ---------- */
+
+let toastTimer = 0;
+function toast(text, actionLabel, action) {
+  const box = $("toast");
+  const button = box.querySelector("button");
+  box.querySelector("span").textContent = text;
+  button.hidden = !action;
+  button.textContent = actionLabel || "";
+  button.onclick = () => { box.hidden = true; action(); };
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, action ? 8000 : 3500);
+}
+
+function ask(text, yesLabel) {
+  return new Promise((resolve) => {
+    const dialog = $("confirmDialog");
+    let answer = false;
+    $("confirmText").textContent = text;
+    $("confirmYes").textContent = yesLabel;
+    $("confirmYes").onclick = () => { answer = true; dialog.close(); };
+    $("confirmNo").onclick = () => dialog.close();
+    dialog.onclose = () => resolve(answer);
+    dialog.showModal();
+    $("confirmNo").focus();
+  });
+}
+
+/* ---------- Partiler ---------- */
+
+function batchTitle(b) {
+  return [b.fabric.trim(), b.color.trim()].filter(Boolean).join(" - ") || "İsimsiz parti";
+}
+
+function saveBatch() {
+  if (!calcTotals(batch).count && !batch.fabric.trim() && !batch.color.trim()) {
+    toast("Kaydedilecek bir şey yok.");
+    return;
+  }
+  const list = readSaved();
+  const copy = { ...batch, id: batch.id || newId(), dirty: false, savedAt: Date.now() };
+  const index = list.findIndex((b) => b.id === copy.id);
+  if (index >= 0) list.splice(index, 1);
+  list.unshift(copy); // en son kaydedilen üstte
+  if (!writeStore(SAVED_KEY, list)) {
+    toast("Kaydedilemedi. Tarayıcı hafızası kapalı ya da dolu.");
+    return;
+  }
+  batch.id = copy.id;
+  batch.dirty = false;
+  writeStore(DRAFT_KEY, batch);
+  refreshTotals();
+  toast("Kaydedildi: " + batchTitle(batch));
+}
+
+async function canLeaveBatch() {
+  const hasContent = calcTotals(batch).count || batch.fabric.trim() || batch.color.trim();
+  if (!batch.dirty || !hasContent) return true;
+  return ask("Bu partide kaydedilmemiş değişiklik var. Kaydetmeden devam edilsin mi?", "Devam et");
+}
+
+function switchBatch(next) {
+  batch = next;
+  renderAll();
+  writeStore(DRAFT_KEY, batch);
+  window.scrollTo(0, 0);
+}
+
+function renderSaved() {
+  const list = readSaved();
+  const box = $("savedList");
+  box.replaceChildren();
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.textContent = "Henüz kayıtlı parti yok.";
+    box.append(p);
+  }
+  for (const raw of list) {
+    const b = cleanBatch(raw);
+    const t = calcTotals(b);
+    const item = document.createElement("div");
+    item.className = "saved";
+    const title = document.createElement("strong");
+    title.textContent = batchTitle(b);
+    const info = document.createElement("p");
+    const date = raw.savedAt ? new Date(raw.savedAt).toLocaleDateString("tr-TR") + " · " : "";
+    info.textContent = `${date}${t.count} top · ${formatKg(t.kg)} kg · ${formatM(t.m)} m`;
+    const pair = document.createElement("div");
+    pair.className = "pair";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "primary";
+    open.textContent = "Aç";
+    open.onclick = async () => {
+      if (!(await canLeaveBatch())) return;
+      $("listDialog").close();
+      switchBatch({ ...b, dirty: false });
+    };
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger";
+    del.textContent = "Sil";
+    del.onclick = async () => {
+      if (!(await ask(`"${batchTitle(b)}" partisi silinsin mi? Geri alınamaz.`, "Sil"))) return;
+      if (!writeStore(SAVED_KEY, readSaved().filter((x) => x.id !== b.id))) return;
+      if (batch.id === b.id) { // ekrandaki parti silindiyse yazılanlar taslak olarak kalır
+        batch.id = null;
+        changed();
+      }
+      renderSaved();
+    };
+    pair.append(open, del);
+    item.append(title, info, pair);
+    box.append(item);
+  }
+}
+
+/* ---------- Paylaş ---------- */
+
+function buildSummary(b) {
+  const t = calcTotals(b);
+  const lines = [batchTitle(b)];
+  const specs = [b.mode === "tube" ? "Tüp" : "Açık en"];
+  if (parseNum(b.width)) specs.push("En " + format(parseNum(b.width), 2, 3) + " m");
+  if (parseNum(b.gsm)) specs.push(format(parseNum(b.gsm), 0, 2) + " g/m²");
+  lines.push(specs.join(", "), "");
+  for (const roll of b.rolls) {
+    const c = calcRoll(b, roll);
+    if (!c.kg && !c.m) continue;
+    const extra = [];
+    if (parseNum(roll.width)) extra.push("en " + format(parseNum(roll.width), 2, 3));
+    if (c.measuredGsm) extra.push("ölçülen gramaj " + format(round2(c.measuredGsm), 2, 2) + " g/m²");
+    else if (parseNum(roll.gsm)) extra.push(format(parseNum(roll.gsm), 0, 2) + " g/m²");
+    lines.push(`Top ${roll.no.trim() || "-"}: ${c.kg ? formatKg(c.kg) : "?"} kg, ${c.m ? formatM(c.m) : "?"} m` +
+      (extra.length ? ` (${extra.join(", ")})` : ""));
+  }
+  lines.push("", "TOPLAM", `${t.count} top`, `${formatKg(t.kg)} kg`, `${formatM(t.m)} m`);
+  if (t.missing) lines.push(`(${t.missing} top hesaplanamadı)`);
+  return lines.join("\n");
+}
+
+async function copyToClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* eski yönteme geç */ }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.cssText = "position:fixed;top:0;opacity:0";
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { /* desteklenmiyor */ }
+  area.remove();
+  return ok;
+}
+
+async function shareBatch() {
+  if (!calcTotals(batch).count) {
+    toast("Paylaşmak için önce top girin.");
+    return;
+  }
+  const text = buildSummary(batch);
+  if (await copyToClipboard(text)) {
+    toast("Kopyalandı. WhatsApp'ta mesaja yapıştırın.");
+  } else {
+    $("copyText").value = text;
+    $("copyDialog").showModal();
+    $("copyText").select();
+  }
+}
+
+/* ---------- Olaylar ---------- */
+
+const headerFields = [["fabric", "fabric"], ["color", "color"], ["defWidth", "width"], ["defGsm", "gsm"]];
+headerFields.forEach(([id, key], i) => {
+  const input = $(id);
+  input.addEventListener("input", () => {
+    batch[key] = input.value;
+    if (key === "width") warnWidth(parseNum(input.value));
+    changed();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (!isEnter(e)) return;
+    e.preventDefault();
+    if (headerFields[i + 1]) $(headerFields[i + 1][0]).focus();
+    else focusField(batch.rolls.find((r) => !r.kg && !r.m) || batch.rolls[0], "kg");
+  });
+});
+for (const id of ["defWidth", "defGsm"]) $(id).addEventListener("focus", (e) => e.target.select());
+
+$("modeOpen").onclick = () => { batch.mode = "open"; changed(); };
+$("modeTube").onclick = () => { batch.mode = "tube"; changed(); };
+// Düğmeye basınca klavye kapanıp açılmasın
+$("addRoll").addEventListener("mousedown", (e) => e.preventDefault());
+$("addRoll").onclick = () => addRoll();
+$("save").onclick = saveBatch;
+$("share").onclick = shareBatch;
+$("newBatch").onclick = async () => { if (await canLeaveBatch()) switchBatch(makeBatch()); };
+$("openList").onclick = () => { renderSaved(); $("listDialog").showModal(); };
+$("closeList").onclick = () => $("listDialog").close();
+$("closeCopy").onclick = () => $("copyDialog").close();
+
+// Alt çubuk telefon klavyesinin arkasında kalmasın (özellikle iPhone)
+function placeBar() {
+  const vv = window.visualViewport;
+  const typing = document.activeElement instanceof HTMLInputElement;
+  const zoomed = vv && vv.scale > 1.05;
+  const hiddenPart = vv && !zoomed ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  $("bar").style.bottom = hiddenPart + "px";
+  document.body.classList.toggle("kb", typing && (vv ? vv.height * vv.scale : window.innerHeight) < 520);
+  document.documentElement.style.setProperty("--bar-height", $("bar").offsetHeight + hiddenPart + "px");
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", placeBar);
+  visualViewport.addEventListener("scroll", placeBar);
+}
+window.addEventListener("resize", placeBar);
+document.addEventListener("focusin", placeBar);
+document.addEventListener("focusout", () => setTimeout(placeBar));
+if (window.ResizeObserver) new ResizeObserver(placeBar).observe($("bar"));
+
+renderAll();
+placeBar();
+writeStore(DRAFT_KEY, batch); // hafıza kapalıysa uyarı hemen görünür
+// Tarayıcıdan kayıtları kendiliğinden silmemesini iste
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+// Linkten açıldığında çevrimdışı kopyayı kur (dosyadan açılınca gerekmez)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
